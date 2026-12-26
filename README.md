@@ -12,7 +12,7 @@ so WarpOS and PowerUp programs can run at the same time. Only this module touche
 support for another card is added here and nowhere else.
 
 **State: nothing implemented yet.** The kernel currently still lives inside the `powerpc.library`
-fork (branch `td1200`). It is moved here once it runs on the card and the internal interface that
+fork (branch `sup1200`). It is moved here once it runs on the card and the internal interface that
 both front ends need is fixed.
 
 ## Licence
