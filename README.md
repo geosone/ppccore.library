@@ -17,6 +17,6 @@ both front ends need is fixed.
 
 ## Licence
 
-GPL-2.0-only, see `COPYING`. Copyright (C) 2026 SpeedUP PPC 1200 project.
+LGPL-2.1-only, see `COPYING` (libraries of the project are LGPL so that other software can use them; drivers and programs are GPL-2.0-only). Copyright (C) 2026 SpeedUP PPC 1200 project.
 Kernel code taken over from PowerPCAmiga (Copyright (c) 2019-2021 Dennis van der Boon, MIT licence)
 keeps its copyright notice and permission text in the files concerned.
