@@ -12,12 +12,14 @@ functions through the library base as the published macros do. A 68k starter (`s
 loads it into memory from powerpc.library, runs it with RunPPC and prints the table; its mode `k68`
 asks the 68k functions instead. The same files run on both libraries and the tables are compared.
 
-So far 109 questions on the PowerPC side in two objects (memory, pools, CopyMemPPC, lists, tag lists,
+So far 132 questions on the PowerPC side in three objects (memory, pools, CopyMemPPC, lists, tag lists,
 FindTaskPPC, signals, WaitTime, task priority and nice value, semaphores incl. named and unique ones,
 message ports incl. named and unique ones, messages, public messages, reply ports, time functions,
-GetInfo, Run68K with an exec function, Super/User, SetCache coming back) and 12 on the 68k side (GetCPU,
-GetPPCState, AllocVec32, AllocXMsg). Not yet asked: creating tasks, exception handlers, the scheduling
-and snooping functions, messages between the two processors.
+GetInfo, Run68K with an exec function, Super/User, SetCache coming back, a task made with CreateTaskPPC
+with its arguments, name, priority and end, a local exception handler with the large context taking a
+trap and going on behind it) and 12 on the 68k side (GetCPU, GetPPCState, AllocVec32, AllocXMsg). Not yet
+asked: the scheduling and snooping functions, messages between the two processors, the small exception
+context, global handlers, DeleteTaskPPC on a running task.
 
 ## Errors found in this kernel and corrected
 
@@ -37,8 +39,8 @@ All were in the code taken over from PowerPCAmiga.
 | Subject | Original 16.1 | This kernel |
 |---|---|---|
 | AllocVecPPC with alignment 0 | 8-byte aligned | 32-byte aligned |
-| FindTagItemPPC for the first tag of a list | did not return that item | returns it |
-| GetPPCState with no PowerPC program running | 1 | 2 |
+| FindTagItemPPC for the first tag of a list that also holds TAG_IGNORE and TAG_MORE entries | did not return that item | returns it (in a plain list both return it) |
+| GetPPCState with no PowerPC program running | 1 (power save) | 2 (active): a PowerPC task `ramlib_PPC` stays waiting here, made when a library initialisation running in ramlib's context called the PowerPC |
 | GetInfo / GetCPU values | 603e board of the emulation | 750 of our model |
 
 Everything else asked answers the same on both, among it: nested and shared semaphore attempts,
