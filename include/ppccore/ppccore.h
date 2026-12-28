@@ -1,0 +1,26 @@
+/* SPDX-License-Identifier: LGPL-2.1-only
+ * Copyright (C) 2026 SpeedUP PPC 1200 project
+ *
+ * ppccore.library - the shared PowerPC kernel of the SpeedUP PPC cards: the interface its front ends
+ * (powerpc.library for WarpOS programs, ppc.library for PowerUP programs) use. Not for applications.
+ * 68k side, register arguments, library base in a6.
+ */
+#ifndef PPCCORE_PPCCORE_H
+#define PPCCORE_PPCCORE_H
+
+#define PPCCORE_NAME      "ppccore.library"
+#define PPCCORE_INTERFACE 0             /* interface version, counted up with every change */
+
+/* -30  ULONG CoreInterface(void)                 interface version of the library that answers
+ * -36  ULONG CoreInfo(ULONG item)(d0)            one value about the processor and the kernel, 0 if unknown */
+#define PPCCORE_LVO_INTERFACE (-30)
+#define PPCCORE_LVO_INFO      (-36)
+
+#define PPCCORE_INFO_PVR       1        /* processor version register */
+#define PPCCORE_INFO_CPU_HZ    2        /* core clock in Hz */
+#define PPCCORE_INFO_BUS_HZ    3        /* bus clock in Hz */
+#define PPCCORE_INFO_CPUS      4        /* number of PowerPC processors */
+#define PPCCORE_INFO_HID1      5        /* HID1 as the kernel found it (PLL setting in the top bits) */
+#define PPCCORE_INFO_RUNNING   6        /* 1 = the kernel has reported ready */
+
+#endif
