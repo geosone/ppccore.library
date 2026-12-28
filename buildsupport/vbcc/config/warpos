@@ -1,0 +1,12 @@
+-cc=vbccppc -quiet %s -o= %s %s -O=%ld
+-ccv=vbccppc %s -o= %s %s -O=%ld
+-as=vasmppc_std -quiet -many -Fhunk %s -o %s
+-asv=vasmppc_std -many -Fhunk %s -o %s
+-ld=vlink -bamigaehf -x -Bstatic -Cvbcc -nostdlib -mrel %s %s -o %s
+-l2=vlink -bamigaehf -x -Bstatic -Cvbcc -nostdlib -mrel %s %s -o %s
+-ldv=vlink -bamigaehf -t -x -Bstatic -Cvbcc -nostdlib -mrel %s %s -o %s
+-l2v=vlink -bamigaehf -t -x -Bstatic -Cvbcc -nostdlib -mrel %s %s -o %s
+-ldnodb=-s -Rshort
+-ul=-l%s
+-cf=-F%s
+-ml=500

@@ -9,12 +9,19 @@
 #define PPCCORE_PPCCORE_H
 
 #define PPCCORE_NAME      "ppccore.library"
-#define PPCCORE_INTERFACE 0             /* interface version, counted up with every change */
+#define PPCCORE_INTERFACE 1             /* interface version, counted up with every change */
 
 /* -30  ULONG CoreInterface(void)                 interface version of the library that answers
- * -36  ULONG CoreInfo(ULONG item)(d0)            one value about the processor and the kernel, 0 if unknown */
+ * -36  ULONG CoreInfo(ULONG item)(d0)            one value about the processor and the kernel, 0 if unknown
+ * -42  struct Library *CoreAttach(ULONG frontEnd, BPTR segments)(d0,a0)
+ *                                               a front end that brings a library base of the kernel's into the
+ *                                               library list announces itself; returns that base. The kernel takes
+ *                                               it out again when the system expunges it and returns the segments. */
 #define PPCCORE_LVO_INTERFACE (-30)
 #define PPCCORE_LVO_INFO      (-36)
+#define PPCCORE_LVO_ATTACH    (-42)
+
+#define PPCCORE_FRONTEND_WARPOS 1       /* powerpc.library */
 
 #define PPCCORE_INFO_PVR       1        /* processor version register */
 #define PPCCORE_INFO_CPU_HZ    2        /* core clock in Hz */

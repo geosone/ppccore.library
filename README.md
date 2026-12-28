@@ -11,34 +11,46 @@ One kernel owns the PowerPC: card set-up, tasks, memory, interrupts and the mess
 so WarpOS and PowerUp programs can run at the same time. Only this module touches the hardware;
 support for another card is added here and nowhere else.
 
-## State (2026-12-28): first step, the kernel has not moved yet
+## State (2026-12-28): the kernel lives here
 
 Tried in an emulator only (FS-UAE with a model of the card); nothing has run on hardware.
 
-- The kernel still lives inside the `powerpc.library` of this project. **The dependency is therefore still the
-  wrong way round:** this library starts the kernel by opening `powerpc.library` and answers from what the
-  kernel and the card publish (the kernel's page at FFF00000, the card's register page). The aim is the
-  opposite - the kernel here, and both front ends opening this library.
-- What exists: the library frame and two functions (`include/ppccore/ppccore.h`): `CoreInterface` (-30) and
-  `CoreInfo` (-36: processor version, core and bus clock, processor count, HID1, kernel running).
-- Shown in the emulator: `ppc.library` (through this library) and `powerpc.library` open in one session, in
-  either order; a PowerUP program reads the processor data while a WarpOS program runs PowerPC code.
-- Open: the two processor words in the kernel's page (offsets 0x28, 0x2C) lie in a line the PowerPC keeps
-  writing and caches; whether the 68k reads them reliably on the real card (no bus snooping) is not shown -
-  the emulator has no data cache.
+- `kernel/` holds the kernel: the sources of the project's `powerpc.library` fork (PowerPCAmiga, MIT, notices
+  kept), moved here as they were. This library starts the PowerPC, owns its tasks, memory, interrupts and
+  the message path to the 68k, and is never removed while the PowerPC runs.
+- Functions for the front ends (`include/ppccore/ppccore.h`): `CoreInterface` (-30), `CoreInfo` (-36:
+  processor version, core and bus clock, processor count, HID1, kernel running), `CoreAttach` (-42).
+- `powerpc.library` is now a small front end: it opens this library and calls `CoreAttach`, which enters the
+  WarpOS library base (kept ready by the kernel) into the library list, with the stand-in `warp.library` and
+  the WarpOS loader patches (LoadSeg, NewLoadSeg). When the system expunges that base, the kernel takes all
+  three back - if nobody else has patched over them - and the front end's file is freed. The base itself,
+  the kernel and the PowerPC tasks stay; a later open brings the same base back.
+- `ppc.library` opens this library directly and has a real expunge.
+- Shown in the emulator: both front ends in one session in either order; after a memory flush both are
+  gone and the kernel stays; either one alone is loaded again and works; with one in use the other is
+  flushed and loaded again.
 
-Next steps, each with the existing tests unchanged: cut the kernel's use of the WarpOS jump table, split the
-library base of `powerpc.library` into kernel state and WarpOS front end, take the WarpOS argument structure
-out of the message frame between the processors; then move the kernel here.
+**Not yet as it should be:**
+- The WarpOS function set (the PowerPC and 68k functions behind the WarpOS base) still lives in the kernel
+  file and is the kernel's internal interface; the loader patches too. `powerpc.library` only registers.
+  Moving WarpOS-only parts out is later work and needs a per-task owner mark first.
+- `ppc.library` cannot start PowerPC code yet; no task of a second interface runs on the scheduler.
+- `CoreInfo` reads two words in the kernel's page that share a cache line with a counter the PowerPC keeps
+  writing; whether the 68k sees them on the real card (no bus snooping) is not shown.
 
 ## Build
 
-    cmake -S . -B build && cmake --build build
+    cmake -S . -B build -DWARPOS_INCLUDE=<include directory of the WarpOS developer files>
+    cmake --build build
 
-Needs `m68k-amigaos-gcc` (cache variable `M68K_BIN`, default `/opt/amiga/bin`). Result: `build/out/ppccore.library`.
+Needs vbcc (`vc`, `vbccm68k`, `vbccppc`), `vasmm68k_mot`, `vasmppc_std`, `vlink` and python3 in the path, and
+the WarpOS developer files (WarpUP 5.1; not part of this repository). `buildsupport/` holds a vbcc front-end
+configuration, two small C headers and the generator of the inline call header. Result:
+`build/out/ppccore.library`.
 
 ## Licence
 
 LGPL-2.1-only, see `COPYING` (libraries of the project are LGPL so that other software can use them; drivers and programs are GPL-2.0-only). Copyright (C) 2026 SpeedUP PPC 1200 project.
 Kernel code taken over from PowerPCAmiga (Copyright (c) 2019-2021 Dennis van der Boon, MIT licence)
-keeps its copyright notice and permission text in the files concerned.
+keeps its copyright notice and permission text in the files concerned (`kernel/`); the files in
+`buildsupport/` are MIT as well.
