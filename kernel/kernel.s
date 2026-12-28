@@ -21,7 +21,7 @@
 .include    constantsppc.i
 
 .global     _Exception_Entry, _SmallExcHandler, _DoAlign, _DoDataStore, _FinDataStore
-.global     _FlushICache
+.global     _FlushICache, _KMapIdentity
 
 .section "kernel","acrx"
 
@@ -37,6 +37,158 @@ _ExcCommon:
         b       ExcDLoadTLBMiss
         b       ExcDStoreTLBMiss
 
+.ifdef SUP1200
+
+#SUP1200: all memory is mapped identically and most of it gets its page table entry on first access
+#(KMapIdentity). A "no entry" fault can therefore arrive anywhere: with the stack pointer in a page
+#never touched, or while an exception handler runs. So this entry stays untranslated (effective =
+#physical address) until the interrupted state is in the task's frame, and it serves "no entry"
+#faults at once, on a stack of its own, without touching the interrupted stack or the frame.
+#Scratch words in the block's first page: 0x30 stand-in stack frame for _StoreFrame (0(r1) = r1 to
+#save, 104(r1) = CR at 0x98), 0x34-0x64 registers saved around KMapIdentity.
+
+.set ZPX_R1,0x30
+.set ZPX_CR,0x98
+.set ZPF_CR,0x34
+.set ZPF_LR,0x38
+.set ZPF_R1,0x3c
+.set ZPF_GPR,0x40
+.set ZPF_CTR,0x60
+.set ZPF_XER,0x64
+
+        mtsprg2 r0                                         #LR; sprg3 = r0
+        mtsprg0 r3
+        mtsprg1 r4
+        mfcr    r4
+        lis     r3,-16                                     #first page of the block at FFF00000
+        mflr    r0
+        rlwinm  r0,r0,0,16,23                              #which vector
+        cmplwi  r0,0x300
+        beq     .FastD
+        cmplwi  r0,0x400
+        beq     .FastI
+.Slow:  stw     r4,ZPX_CR(r3)
+        stw     r1,ZPX_R1(r3)
+        lwz     r4,0x24(r3)
+        addi    r4,r4,1
+        stw     r4,0x24(r3)
+        lwz     r4,POWERPCBASE(r3)
+        lwz     r4,POWERPCBASE_THISPPCTASK(r4)
+        mr.     r4,r4
+        bne     .NoIdl
+        lwz     r4,PPCMEMHEADER(r3)
+        subi    r4,r4,0x2000
+        stw     r4,ZPX_R1(r3)                              #coming from idle: this r1 is saved
+        subi    r3,r4,0x5000
+        subi    r3,r3,0x5000                               #coming from idle, just dump everything.
+        mr      r4,r3
+        b       .DoExc
+.NoIdl: lwz     r4,PPCTASK_CONTEXMEM(r4)                   #iFrame
+        mfsprg0 r0
+        stw     r0,IF_CONTEXT_GPR+GPR3(r4)                 #GPR[3]
+        mfsprg1 r0
+        stw     r0,IF_CONTEXT_GPR+GPR4(r4)                 #GPR[4]
+        mfsprg3 r0
+        stw     r0,IF_CONTEXT_GPR+GPR0(r4)                 #GPR[0]
+        mr      r3,r4
+.DoExc: mflr    r0
+        stw     r0,IF_CONTEXT(r3)
+        mfsrr0  r0
+        mtsprg0 r0
+        mfsrr1  r0
+        mtsprg1 r0
+        mfmsr   r0
+        ori     r0,r0,PSL_FP                               #floating point registers are saved too
+        mtmsr   r0
+        isync
+        lis     r1,-16
+        addi    r1,r1,ZPX_R1
+        bl      _StoreFrame                  #r0, r3 and r4 are skipped in this routine and were saved above
+        lwz     r1,0(r1)
+        mfmsr   r0
+        ori     r0,r0,(PSL_IR|PSL_DR|PSL_FP|PSL_IP)        #vectors stay in the block at FFF00000
+        mtmsr   r0                                         #Reenable MMU
+        sync
+        isync
+        stwu    r1,-2048(r1)                               #a fault here is served by the early path
+        lis     r3,-16
+        lwz     r3,POWERPCBASE(r3)
+        bl      _Exception_Entry
+        b       .AfterEntry
+
+.FastD: mfdsisr r0
+        andis.  r0,r0,0x4000                               #no page table entry?
+        beq     .Slow
+        b       .Fast
+.FastI: mfsrr1  r0
+        andis.  r0,r0,0x4000
+        beq     .Slow
+.Fast:  stw     r4,ZPF_CR(r3)
+        mflr    r0
+        stw     r0,ZPF_LR(r3)
+        stw     r1,ZPF_R1(r3)
+        stw     r5,ZPF_GPR+0(r3)
+        stw     r6,ZPF_GPR+4(r3)
+        stw     r7,ZPF_GPR+8(r3)
+        stw     r8,ZPF_GPR+12(r3)
+        stw     r9,ZPF_GPR+16(r3)
+        stw     r10,ZPF_GPR+20(r3)
+        stw     r11,ZPF_GPR+24(r3)
+        stw     r12,ZPF_GPR+28(r3)
+        mfctr   r0
+        stw     r0,ZPF_CTR(r3)
+        mfxer   r0
+        stw     r0,ZPF_XER(r3)
+        bl      .FastPC
+.FastPC:
+        mflr    r1
+        addi    r1,r1,.FastStackTop-.FastPC
+        rlwinm  r1,r1,0,0,27
+        lwz     r0,ZPF_LR(r3)
+        rlwinm  r0,r0,0,16,23
+        cmplwi  r0,0x300
+        bne     .FastIA
+        mfdar   r3
+        mfsrr0  r4
+        rlwinm  r4,r4,30,2,31
+        b       .FastGo
+.FastIA:
+        mfsrr0  r3
+        rlwinm  r4,r3,20,12,31
+.FastGo:
+        bl      _KMapIdentity
+        andi.   r0,r3,0xffff
+        lis     r3,-16
+        lwz     r0,ZPF_XER(r3)
+        mtxer   r0
+        lwz     r0,ZPF_CTR(r3)
+        mtctr   r0
+        lwz     r12,ZPF_GPR+28(r3)
+        lwz     r11,ZPF_GPR+24(r3)
+        lwz     r10,ZPF_GPR+20(r3)
+        lwz     r9,ZPF_GPR+16(r3)
+        lwz     r8,ZPF_GPR+12(r3)
+        lwz     r7,ZPF_GPR+8(r3)
+        lwz     r6,ZPF_GPR+4(r3)
+        lwz     r5,ZPF_GPR+0(r3)
+        lwz     r1,ZPF_R1(r3)
+        lwz     r4,ZPF_LR(r3)
+        mtlr    r4
+        lwz     r4,ZPF_CR(r3)
+        beq     .Slow                                      #not entered: the usual way
+        mtcr    r4
+        mfsprg2 r0
+        mtlr    r0
+        mfsprg1 r4
+        mfsprg0 r3
+        mfsprg3 r0
+        rfi                                                #repeat the access
+
+        .space  1024                                       #stack of the early path
+.FastStackTop:
+        .space  32
+.AfterEntry:
+.else
         mtsprg2 r0                                         #LR; sprg3 = r0
 
         mfsrr0  r0
@@ -116,6 +268,7 @@ _ExcCommon:
         lwz     r3,POWERPCBASE(r0)                      #Loads PowerPCBase
 .endif
         bl      _Exception_Entry
+.endif
 .ifdef SUP1200
 
         lis     r31,-16

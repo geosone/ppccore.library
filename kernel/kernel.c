@@ -438,18 +438,6 @@ PPCKERNEL void Exception_Entry(__reg("r3") struct PrivatePPCBase* PowerPCBase, _
             }
             else
             {
-#ifdef SUP1200
-                //PPF_THROW: the task start (RunCPP) traps just before it calls the function, with 'WARP' in
-                //r0. Handlers get it as an exception at the function's first instruction (as the original
-                //WarpOS shows it to a debugger), and the function returns to where the call would have.
-                ULONG* throwAt = (ULONG*)iframe->if_Context.ec_UPC.ec_SRR0;
-                if ((iframe->if_Context.ec_SRR1 & 0x00020000) && (iframe->if_Context.ec_GPR[0] == 0x57415250) &&
-                    (throwAt[0] == 0x7fe00008) && (throwAt[1] == 0x4e800021))
-                {
-                    iframe->if_Context.ec_UPC.ec_SRR0 = iframe->if_Context.ec_LR;
-                    iframe->if_Context.ec_LR          = (ULONG)&throwAt[2];
-                }
-#endif
                 CommonExcHandler(PowerPCBase, iframe, (struct List*)&PowerPCBase->pp_ExcProgram);
             }
             break;

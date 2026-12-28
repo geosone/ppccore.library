@@ -42,10 +42,13 @@ Tried in an emulator only (FS-UAE with a model of the card); nothing has run on 
 - A PowerPC program that takes an exception: the kernel opens its "PowerPC Exception" window with the
   register dump and writes one line to the serial port; the 68k side of that program goes on waiting (as
   in the kernel this one came from). Other programs go on.
-- `PPF_THROW` (exception before a function is entered, used by debuggers): handlers now get it at the
-  function's first instruction with 'WARP' in r0, as the original WarpOS shows it. The debugger `wosdb`
-  (Aminet) still does not work: its handler is called and does not return (it calls no kernel function
-  and takes no further exception). Not solved.
+- Pages get their page table entry on first access. Such a fault can arrive anywhere, also with the stack
+  pointer in a page never touched or while an exception handler runs (the original WarpOS runs handlers
+  with the MMU off). The exception entry therefore saves the interrupted state before translation is
+  switched on again and serves "no entry" faults at once on a stack of its own (`kernel.s`). With that the
+  debugger `wosdb` (Aminet) works: stop at the first instruction, single step, register and memory display,
+  run. Other exceptions taken while a handler runs still overwrite the task's saved state (as in the
+  kernel this one came from).
 - Kernel start on the loader's stack: measured reserve (bytes never touched) 2984 of 4096 under Kickstart
   3.2 and 908 of 2048 under 3.1 (`CoreInfo` item 9). The stack cannot be changed earlier, because the start
   routine holds pointers into it.
