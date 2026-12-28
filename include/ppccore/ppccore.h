@@ -29,5 +29,10 @@
 #define PPCCORE_INFO_CPUS      4        /* number of PowerPC processors */
 #define PPCCORE_INFO_HID1      5        /* HID1 as the kernel found it (PLL setting in the top bits) */
 #define PPCCORE_INFO_RUNNING   6        /* 1 = the kernel has reported ready */
+/* the kernel is started on the stack of whoever opens the library first (the system's library loader):
+ * size of that stack, bytes free when the start began, bytes free just before the kernel enlarged it */
+#define PPCCORE_INFO_START_STACK       7
+#define PPCCORE_INFO_START_FREE_ENTRY  8
+#define PPCCORE_INFO_START_FREE_SWITCH 9
 
 #endif

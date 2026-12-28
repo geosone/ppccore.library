@@ -44,6 +44,7 @@ extern struct Library* coreLibBase;
 extern struct Library* coreWarpBase;
 extern BPTR coreFrontSeg;
 extern ULONG coreWarpAttached;
+extern ULONG coreStackSize, coreStackFreeEntry, coreStackFreeSwitch;
 extern APTR OldLoadSeg, OldNewLoadSeg;
 
 /********************************************************************************************
@@ -227,6 +228,9 @@ LIBFUNC68K ULONG coreInfo(__reg("d0") ULONG item)
         case 4: return 1;
         case 5: return (running ? myZP->zp_HID1 : 0);
         case 6: return running;
+        case 7: return coreStackSize;
+        case 8: return coreStackFreeEntry;
+        case 9: return coreStackFreeSwitch;
     }
     return 0;
 }

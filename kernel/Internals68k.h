@@ -25,6 +25,7 @@ ULONG swap32(__reg("d0")ULONG) = "\trol.w\t#8,d0\n\tswap\td0\n\trol.w\t#8,d0\n";
 static const APTR LibVectors[TOTAL_FUNCS+1];
 static const APTR WarpVectors[5];
 static const APTR CoreVectors[8];
+ULONG coreGetSP(void) = "\tmove.l\ta7,d0\n";
 
 //ppccore.library: what the front ends call (see include/ppccore/ppccore.h)
 struct Library* coreOpen      (__reg("a6") struct Library* CoreBase);

@@ -62,6 +62,9 @@ struct PPCBase* myPPCBase;
 struct ExecBase* mySysBase;
 struct Library* coreLibBase;        //ppccore.library
 struct Library* coreWarpBase;       //the warp.library stand-in
+ULONG coreStackSize;                //stack of the task that started the kernel (ramlib, as a rule):
+ULONG coreStackFreeEntry;           //its size, what was free when the start began and what was free
+ULONG coreStackFreeSwitch;          //just before the kernel moved that task to a larger stack
 BPTR coreFrontSeg;                  //segments of the WarpOS front end while it is attached
 ULONG coreWarpAttached;
 
@@ -316,6 +319,13 @@ __entry struct PPCBase *LibInit(__reg("d0") struct PPCBase *ppcbase,
 
     SysBase = __sys;
     mySysBase = __sys;
+
+    coreStackSize = (ULONG)SysBase->ThisTask->tc_SPUpper - (ULONG)SysBase->ThisTask->tc_SPLower;
+    coreStackFreeEntry = coreGetSP() - (ULONG)SysBase->ThisTask->tc_SPLower;
+
+    //Open point: the whole start runs on this stack (the system's library loader: 2 KiB under Kickstart
+    //3.1, 4 KiB under 3.2, part of it used by the front end that opened us) until ChangeStackRamLib near
+    //the end. Calling ChangeStackRamLib here instead crashed the start (2026-12-28, cause not found).
 
     myConsts->ic_SysBase = __sys;
     myConsts->ic_SegList = seglist;
@@ -1018,6 +1028,8 @@ __entry struct PPCBase *LibInit(__reg("d0") struct PPCBase *ppcbase,
     }
 
     Disable();
+
+    coreStackFreeSwitch = coreGetSP() - (ULONG)SysBase->ThisTask->tc_SPLower;
 
     if (!(ChangeStackRamLib(0x4000, SysBase)))
     {
