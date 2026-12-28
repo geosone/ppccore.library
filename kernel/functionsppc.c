@@ -3699,6 +3699,12 @@ PPCFUNCTION APTR myAllocPooledPPC(__reg("r3") struct PrivatePPCBase* PowerPCBase
             if (puddle)
             {
                 ULONG divider = (myHeader->ph_PuddleSize >> 8) & 0xffffff;
+#ifdef SUP1200
+                if (!divider)
+                {
+                    divider = 1;                //puddles under 256 bytes: no division by zero
+                }
+#endif
                 ULONG granularity = (puddle->mh_Free / divider) + 0x80;
                 puddle->mh_Node.ln_Pri = (UBYTE)granularity;
                 myEnqueuePPC(PowerPCBase, (struct List*)&myHeader->ph_PuddleList, (struct Node*)puddle);
@@ -3774,6 +3780,12 @@ PPCFUNCTION VOID myFreePooledPPC(__reg("r3") struct PrivatePPCBase* PowerPCBase,
                 else
                 {
                     ULONG divider = (myHeader->ph_PuddleSize >> 8) & 0xffffff;
+#ifdef SUP1200
+                if (!divider)
+                {
+                    divider = 1;                //puddles under 256 bytes: no division by zero
+                }
+#endif
                     ULONG granularity = (currPuddle->mh_Free / divider) + 0x80;
                     currPuddle->mh_Node.ln_Pri = (UBYTE)granularity;
                     myEnqueuePPC(PowerPCBase, (struct List*)&myHeader->ph_PuddleList, (struct Node*)currPuddle);

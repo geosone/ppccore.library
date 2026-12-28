@@ -9,7 +9,7 @@
 #define PPCCORE_PPCCORE_H
 
 #define PPCCORE_NAME      "ppccore.library"
-#define PPCCORE_INTERFACE 1             /* interface version, counted up with every change */
+#define PPCCORE_INTERFACE 2             /* interface version, counted up with every change */
 
 /* -30  ULONG CoreInterface(void)                 interface version of the library that answers
  * -36  ULONG CoreInfo(ULONG item)(d0)            one value about the processor and the kernel, 0 if unknown
@@ -34,5 +34,10 @@
 #define PPCCORE_INFO_START_STACK       7
 #define PPCCORE_INFO_START_FREE_ENTRY  8
 #define PPCCORE_INFO_START_FREE_SWITCH 9
+/* interface 2: base of the kernel's function table, for a front end that does not put it into the library
+ * list. 68k functions at the offsets of the WarpOS powerpc.library (RunPPC -30, AllocVec32 -54, FreeVec32 -60,
+ * SetCache68K -96 ...), PowerPC functions at its PowerPC offsets (Run68K -298, AllocVecPPC -322 ...). That
+ * table is the kernel's only function set so far; a front-end-neutral one is not defined yet. */
+#define PPCCORE_INFO_KERNEL_BASE       10
 
 #endif

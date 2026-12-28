@@ -34,7 +34,13 @@ Tried in an emulator only (FS-UAE with a model of the card); nothing has run on 
 - The WarpOS function set (the PowerPC and 68k functions behind the WarpOS base) still lives in the kernel
   file and is the kernel's internal interface; the loader patches too. `powerpc.library` only registers.
   Moving WarpOS-only parts out is later work and needs a per-task owner mark first.
-- `ppc.library` cannot start PowerPC code yet; no task of a second interface runs on the scheduler.
+- `ppc.library` starts PowerPC code through the kernel's table (`CoreInfo` item 10, interface 2: the table
+  at the WarpOS offsets - there is no front-end-neutral function set yet). Its programs run as kernel tasks
+  started by the kernel's `RunPPC`; PowerUP tasks of their own kind do not exist yet.
+- The lowest memory page can be read by PowerPC programs (PowerUP start code reads address 4) and not
+  written. On the card this means the PowerPC must be able to read Amiga low memory - not checked on hardware.
+- A PowerPC program that takes an exception leaves its 68k side waiting without any message (seen with a
+  privileged instruction and, before the change above, with a read of address 4).
 - `CoreInfo` reads two words in the kernel's page that share a cache line with a counter the PowerPC keeps
   writing; whether the 68k sees them on the real card (no bus snooping) is not shown.
 

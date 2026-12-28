@@ -44,10 +44,18 @@ PPCKERNEL BOOL KMapIdentity(__reg("r3") ULONG addr, __reg("r4") ULONG seed)
     ULONG sr, sdr, vsid, hash, mask, org, pteg, uPTE, lPTE, wimg, n, pass;
     ULONG* slot;
 
+    ULONG prot = PP_USER_RW;
+
     addr &= 0xfffff000;
-    if ((addr == 0) || (addr == 0xfffff000))
+    if (addr == 0xfffff000)
     {
         return FALSE;
+    }
+    if (addr == 0)
+    {
+        //The lowest page: PowerPC programs may read it (PowerUP start code takes the ExecBase from
+        //address 4, as it can on the original cards). Writing through a null pointer stays an error.
+        prot = PP_READ_ONLY;
     }
     if ((addr >= 0x40000000) && (addr < SUP1200_RAM_TOP))
     {
@@ -63,7 +71,7 @@ PPCKERNEL BOOL KMapIdentity(__reg("r3") ULONG addr, __reg("r4") ULONG seed)
     org  = sdr & 0xffff0000;
     mask = sdr & 0x1ff;
     uPTE = PTE_VALID | (vsid << 7) | ((addr >> 22) & 0x3f);
-    lPTE = addr | (wimg << 3) | PTE_REFERENCED | PTE_CHANGED | PP_USER_RW;
+    lPTE = addr | (wimg << 3) | PTE_REFERENCED | PTE_CHANGED | prot;
     hash = (vsid & 0x7ffff) ^ ((addr >> 12) & 0xffff);
 
     for (pass = 0; pass < 2; pass++)

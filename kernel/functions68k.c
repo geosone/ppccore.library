@@ -212,7 +212,7 @@ LIBFUNC68K BPTR coreClose(__reg("a6") struct Library* CoreBase)
 
 LIBFUNC68K ULONG coreInterface(void)
 {
-    return 1;
+    return 2;
 }
 
 LIBFUNC68K ULONG coreInfo(__reg("d0") ULONG item)
@@ -231,6 +231,7 @@ LIBFUNC68K ULONG coreInfo(__reg("d0") ULONG item)
         case 7: return coreStackSize;
         case 8: return coreStackFreeEntry;
         case 9: return coreStackFreeSwitch;
+        case 10: return (running ? (ULONG)myPPCBase : 0);
     }
     return 0;
 }

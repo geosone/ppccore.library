@@ -383,6 +383,7 @@
 
 // PageTable Access bits
 #define PP_USER_RW              2
+#define PP_READ_ONLY            3
 #define PP_SUPERVISOR_RW        0
 
 // WIMG bit settings  - Lower PTE
