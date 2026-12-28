@@ -1094,7 +1094,7 @@ PPCFUNCTION struct SignalSemaphorePPC* myFindSemaphorePPC(__reg("r3") struct Pri
 
 	myObtainSemaphorePPC(PowerPCBase, (struct SignalSemaphorePPC*)&PowerPCBase->pp_SemSemList);
 
-	struct SignalSemaphorePPC* mySem = (struct SignalSemaphorePPC*)myFindNamePPC(PowerPCBase, (struct List*)&PowerPCBase->pp_SemSemList, name);
+	struct SignalSemaphorePPC* mySem = (struct SignalSemaphorePPC*)myFindNamePPC(PowerPCBase, (struct List*)&PowerPCBase->pp_Semaphores, name);   /* SUP1200: the list of semaphores (it searched the semaphore that guards it and found nothing; original WarpOS finds, measured) */
 
 	myReleaseSemaphorePPC(PowerPCBase, (struct SignalSemaphorePPC*)&PowerPCBase->pp_SemSemList);
 
@@ -2790,6 +2790,7 @@ PPCFUNCTION VOID myReplyMsgPPC(__reg("r3") struct PrivatePPCBase* PowerPCBase, _
     {
         struct MsgPortPPC* myPort = (struct MsgPortPPC*)message->mn_ReplyPort;
         myObtainSemaphorePPC(PowerPCBase, (struct SignalSemaphorePPC*)&myPort->mp_Semaphore);
+        message->mn_Node.ln_Type = NT_REPLYMSG;        /* SUP1200: as exec and original WarpOS (measured) */
         myAddTailPPC(PowerPCBase, (struct List*)&myPort->mp_Port.mp_MsgList, (struct Node*)message);
 
         if ((myPort->mp_Port.mp_SigTask) && (!(myPort->mp_Port.mp_Flags & PF_ACTION)))
