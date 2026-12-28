@@ -1475,7 +1475,9 @@ PPCFUNCTION ULONG mySetSignalPPC(__reg("r3") struct PrivatePPCBase* PowerPCBase,
 	while (!(LockMutexPPC((volatile ULONG)&PowerPCBase->pp_Mutex)));
 
 	ULONG oldSig = myTask->tp_Task.tc_SigRecvd;
-	myTask->tp_Task.tc_SigRecvd = (signals &= mask) | (oldSig &= ~mask);
+	myTask->tp_Task.tc_SigRecvd = (signals & mask) | (oldSig & ~mask);     /* SUP1200: the old state is returned
+	                                                                         * whole (it lost the masked bits; original
+	                                                                         * WarpOS returns them, measured) */
 
 	FreeMutexPPC((ULONG)&PowerPCBase->pp_Mutex);
 
@@ -2834,6 +2836,8 @@ PPCFUNCTION struct Message* myAllocXMsgPPC(__reg("r3") struct PrivatePPCBase* Po
     args.db_Arg[1] = (ULONG)port;
     printDebug(PowerPCBase, (struct DebugArgs*)&args);
 
+	ULONG exact = length + sizeof(struct Message);  /* SUP1200: mn_Length as original WarpOS has it (measured):
+	                                                 * header and body, not rounded up */
 	length = (length + sizeof(struct Message) + 31) & -32;
 
 	struct Message* myXMessage;
@@ -2841,7 +2845,7 @@ PPCFUNCTION struct Message* myAllocXMsgPPC(__reg("r3") struct PrivatePPCBase* Po
 	if (myXMessage = myAllocVecPPC(PowerPCBase, length, MEMF_PUBLIC | MEMF_CLEAR | MEMF_PPC, 32L))
 	{
 		myXMessage->mn_ReplyPort = (struct MsgPort*)port;
-		myXMessage->mn_Length = length;
+		myXMessage->mn_Length = exact;
 	}
 
     args.db_Arg[0] = (ULONG)myXMessage;
@@ -3282,6 +3286,8 @@ PPCFUNCTION LONG myTrySemaphorePPC(__reg("r3") struct PrivatePPCBase* PowerPCBas
     if (!(SemaphorePPC->ssppc_SS.ss_QueueCount += 1))
     {
         SemaphorePPC->ssppc_SS.ss_Owner = (struct Task*)myTask;
+        SemaphorePPC->ssppc_SS.ss_NestCount += 1;       /* SUP1200: as the other obtaining functions; without it the
+                                                         * release that follows did not come back */
         FreeMutexPPC((ULONG)SemaphorePPC->ssppc_reserved);
         FreeMutexPPC((ULONG)&PowerPCBase->pp_Mutex);
         status = ATTEMPT_SUCCESS;
@@ -3290,6 +3296,7 @@ PPCFUNCTION LONG myTrySemaphorePPC(__reg("r3") struct PrivatePPCBase* PowerPCBas
     {
         if (SemaphorePPC->ssppc_SS.ss_Owner == (struct Task*)myTask)
         {
+            SemaphorePPC->ssppc_SS.ss_NestCount += 1;   /* SUP1200: see above */
             FreeMutexPPC((ULONG)SemaphorePPC->ssppc_reserved);
             FreeMutexPPC((ULONG)&PowerPCBase->pp_Mutex);
             status = ATTEMPT_SUCCESS;

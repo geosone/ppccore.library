@@ -750,15 +750,16 @@ LIBFUNC68K struct Message* myAllocXMsg(__reg("a6") struct PPCBase* PowerPCBase,
 {
     struct Message* myXMsg;
 
-    bodysize += 31;
-    bodysize &= -32;
+    ULONG exact = bodysize + sizeof(struct Message);    /* SUP1200: room for the header too, and mn_Length as
+                                                         * original WarpOS has it (measured): header and body */
+    bodysize = (exact + 31) & -32;
 
     myXMsg = (struct Message*)AllocVec32(bodysize, MEMF_PUBLIC|MEMF_PPC|MEMF_CLEAR);
 
     if (myXMsg)
     {
         myXMsg->mn_ReplyPort = replyport;
-        myXMsg->mn_Length = bodysize;
+        myXMsg->mn_Length = exact;
         return myXMsg;
     }
 
