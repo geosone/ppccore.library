@@ -648,6 +648,24 @@ LIBFUNC68K ULONG myGetPPCState(__reg("a6") struct PrivatePPCBase* PowerPCBase)
 	pa.PP_StackSize = 0;
 	pa.PP_Regs[0]   = (ULONG) PowerPCBase;
     pa.PP_Regs[1]   = HW_PPCSTATE;
+    {   /* SUP1200: did the asking task have its PowerPC side before this question? Then that one counts
+         * as an application task, as on original WarpOS (measured); the one made just for the question not. */
+        struct ExecBase* SysBase = PowerPCBase->pp_PowerPCBase.PPC_SysLib;
+        struct Task* thisTask = SysBase->ThisTask;
+        struct MirrorTask* stMirror;
+        ULONG had = 0;
+        Forbid();
+        for (stMirror = (struct MirrorTask*)PowerPCBase->pp_MirrorList.mlh_Head; stMirror->mt_Node.mln_Succ;
+             stMirror = (struct MirrorTask*)stMirror->mt_Node.mln_Succ)
+        {
+            if (stMirror->mt_Task == thisTask)
+            {
+                had = 1;
+            }
+        }
+        Permit();
+        pa.PP_Regs[8] = had;
+    }
 
 	if (!(status = myRunPPC(PowerPCBase, (APTR)&pa)))
     {

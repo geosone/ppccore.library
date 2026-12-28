@@ -32,7 +32,7 @@ All were in the code taken over from PowerPCAmiga.
 | AllocXMsgPPC | mn_Length rounded up to 32 (64 for a body of 16) | header + body (36) |
 | FindSemaphorePPC | searched the semaphore that guards the list instead of the list: never found one | finds a semaphore added by name |
 | ReplyMsgPPC | a message replied to a PowerPC port kept node type NT_MESSAGE | NT_REPLYMSG |
-| GetPPCState | read "active" always: it counted the kernel's own task, the asking task and a task `ramlib_PPC` left over from the kernel's start | counts application tasks only; idle reads "power save" |
+| GetPPCState | read "active" always: it counted the kernel's own task, the asking task and a task `ramlib_PPC` left over from the kernel's start | counts application tasks only, as published: none = power save, waiting ones = active, ready ones = active and running. Original WarpOS keeps a task `ProcessManagerPPC` once a PowerPC program ran and reads "active" from then on; here the answer goes back to "power save" when the last program has ended |
 | library start | starting the kernel's clean-up task left a PowerPC mirror task of the loading process (ramlib) waiting for ever, with its stack | that task is ended right after the start |
 | AllocXMsg (68k) | no room counted for the message header; mn_Length = rounded body | header + body, room for both |
 
