@@ -2053,14 +2053,26 @@ PPCFUNCTION ULONG mySetHardware(__reg("r3") struct PrivatePPCBase* PowerPCBase, 
     }
     else if (flags == HW_PPCSTATE) //private
     {
+        /* SUP1200: application tasks only. The kernel's own task (Kryten, always waiting) and the task
+         * that carries this very question made the answer "active" always; original WarpOS answers
+         * "power save" with nothing else there (measured). */
+        struct TaskPPC* stTask;
         status = PPCSTATEF_POWERSAVE;
-        if (PowerPCBase->pp_WaitingTasks.mlh_Head->mln_Succ)
+        for (stTask = (struct TaskPPC*)PowerPCBase->pp_WaitingTasks.mlh_Head; stTask->tp_Task.tc_Node.ln_Succ;
+             stTask = (struct TaskPPC*)stTask->tp_Task.tc_Node.ln_Succ)
         {
-            status = PPCSTATEF_APPACTIVE;
+            if ((stTask != PowerPCBase->pp_ThisPPCProc) && !(stTask->tp_Flags & TASKPPCF_SYSTEM))
+            {
+                status = PPCSTATEF_APPACTIVE;
+            }
         }
-        if (PowerPCBase->pp_ReadyTasks.mlh_Head->mln_Succ)
+        for (stTask = (struct TaskPPC*)PowerPCBase->pp_ReadyTasks.mlh_Head; stTask->tp_Task.tc_Node.ln_Succ;
+             stTask = (struct TaskPPC*)stTask->tp_Task.tc_Node.ln_Succ)
         {
-            status = PPCSTATEF_APPACTIVE;
+            if ((stTask != PowerPCBase->pp_ThisPPCProc) && !(stTask->tp_Flags & TASKPPCF_SYSTEM))
+            {
+                status = PPCSTATEF_APPACTIVE;
+            }
         }
     }
     else

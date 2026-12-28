@@ -32,6 +32,8 @@ All were in the code taken over from PowerPCAmiga.
 | AllocXMsgPPC | mn_Length rounded up to 32 (64 for a body of 16) | header + body (36) |
 | FindSemaphorePPC | searched the semaphore that guards the list instead of the list: never found one | finds a semaphore added by name |
 | ReplyMsgPPC | a message replied to a PowerPC port kept node type NT_MESSAGE | NT_REPLYMSG |
+| GetPPCState | read "active" always: it counted the kernel's own task, the asking task and a task `ramlib_PPC` left over from the kernel's start | counts application tasks only; idle reads "power save" |
+| library start | starting the kernel's clean-up task left a PowerPC mirror task of the loading process (ramlib) waiting for ever, with its stack | that task is ended right after the start |
 | AllocXMsg (68k) | no room counted for the message header; mn_Length = rounded body | header + body, room for both |
 
 ## Differences that remain
@@ -39,8 +41,7 @@ All were in the code taken over from PowerPCAmiga.
 | Subject | Original 16.1 | This kernel |
 |---|---|---|
 | AllocVecPPC with alignment 0 | 8-byte aligned | 32-byte aligned |
-| FindTagItemPPC for the first tag of a list that also holds TAG_IGNORE and TAG_MORE entries | did not return that item | returns it (in a plain list both return it) |
-| GetPPCState with no PowerPC program running | 1 (power save) | 2 (active): a PowerPC task `ramlib_PPC` stays waiting here, made when a library initialisation running in ramlib's context called the PowerPC |
+| FindTagItemPPC for the first tag of a list that also holds TAG_IGNORE and TAG_MORE entries | did not return that item | returns it. Measured: equal in a plain list of three tags; different in that one list. Which entry causes it is not separated yet |
 | GetInfo / GetCPU values | 603e board of the emulation | 750 of our model |
 
 Everything else asked answers the same on both, among it: nested and shared semaphore attempts,

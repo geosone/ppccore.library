@@ -1108,6 +1108,11 @@ __entry struct PPCBase *LibInit(__reg("d0") struct PPCBase *ppcbase,
     }
     D(("Started Kryten PPC cleanup task\n"));
 
+    //SUP1200: starting Kryten went through RunPPC and so left a PowerPC mirror task of whoever
+    //loads this library (ramlib when it comes from disk), waiting for as long as that process lives.
+    //End it here: nothing uses it, it held a stack, and it made GetPPCState read "active" always.
+    commonRemTask(NULL, 0, SysBase);
+
     //The kernel runs. What programs open is ppccore.library: a small library of its own with the
     //functions the front ends use. The WarpOS base stays out of the library list until the WarpOS
     //front end asks for it.
