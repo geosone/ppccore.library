@@ -30,10 +30,10 @@
 #define PPCCORE_INFO_HID1      5        /* HID1 as the kernel found it (PLL setting in the top bits) */
 #define PPCCORE_INFO_RUNNING   6        /* 1 = the kernel has reported ready */
 /* the kernel is started on the stack of whoever opens the library first (the system's library loader):
- * size of that stack, bytes free when the start began, bytes free just before the kernel enlarged it */
+ * size of that stack, bytes free when the start began, bytes of it the start never touched (the reserve) */
 #define PPCCORE_INFO_START_STACK       7
 #define PPCCORE_INFO_START_FREE_ENTRY  8
-#define PPCCORE_INFO_START_FREE_SWITCH 9
+#define PPCCORE_INFO_START_RESERVE     9
 /* interface 2: base of the kernel's function table, for a front end that does not put it into the library
  * list. 68k functions at the offsets of the WarpOS powerpc.library (RunPPC -30, AllocVec32 -54, FreeVec32 -60,
  * SetCache68K -96 ...), PowerPC functions at its PowerPC offsets (Run68K -298, AllocVecPPC -322 ...). That

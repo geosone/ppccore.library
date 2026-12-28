@@ -39,8 +39,16 @@ Tried in an emulator only (FS-UAE with a model of the card); nothing has run on 
   started by the kernel's `RunPPC`; PowerUP tasks of their own kind do not exist yet.
 - The lowest memory page can be read by PowerPC programs (PowerUP start code reads address 4) and not
   written. On the card this means the PowerPC must be able to read Amiga low memory - not checked on hardware.
-- A PowerPC program that takes an exception leaves its 68k side waiting without any message (seen with a
-  privileged instruction and, before the change above, with a read of address 4).
+- A PowerPC program that takes an exception: the kernel opens its "PowerPC Exception" window with the
+  register dump and writes one line to the serial port; the 68k side of that program goes on waiting (as
+  in the kernel this one came from). Other programs go on.
+- `PPF_THROW` (exception before a function is entered, used by debuggers): handlers now get it at the
+  function's first instruction with 'WARP' in r0, as the original WarpOS shows it. The debugger `wosdb`
+  (Aminet) still does not work: its handler is called and does not return (it calls no kernel function
+  and takes no further exception). Not solved.
+- Kernel start on the loader's stack: measured reserve (bytes never touched) 2984 of 4096 under Kickstart
+  3.2 and 908 of 2048 under 3.1 (`CoreInfo` item 9). The stack cannot be changed earlier, because the start
+  routine holds pointers into it.
 - `CoreInfo` reads two words in the kernel's page that share a cache line with a counter the PowerPC keeps
   writing; whether the 68k sees them on the real card (no bus snooping) is not shown.
 

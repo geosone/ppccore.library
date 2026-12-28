@@ -323,9 +323,19 @@ __entry struct PPCBase *LibInit(__reg("d0") struct PPCBase *ppcbase,
     coreStackSize = (ULONG)SysBase->ThisTask->tc_SPUpper - (ULONG)SysBase->ThisTask->tc_SPLower;
     coreStackFreeEntry = coreGetSP() - (ULONG)SysBase->ThisTask->tc_SPLower;
 
-    //Open point: the whole start runs on this stack (the system's library loader: 2 KiB under Kickstart
-    //3.1, 4 KiB under 3.2, part of it used by the front end that opened us) until ChangeStackRamLib near
-    //the end. Calling ChangeStackRamLib here instead crashed the start (2026-12-28, cause not found).
+    //The whole start runs on this stack (the system's library loader: 2 KiB under Kickstart 3.1, 4 KiB
+    //under 3.2, part of it used by the front end that opened us) until ChangeStackRamLib near the end.
+    //ChangeStackRamLib cannot be called here instead: it copies the stack, and this routine already holds
+    //pointers into the old one (myConsts). So the deepest use is measured: the free part is filled with a
+    //pattern here and looked at before the change (CoreInfo item 9).
+    {
+        ULONG* fill = (ULONG*)(((ULONG)SysBase->ThisTask->tc_SPLower + 3) & -4L);
+        ULONG* stop = (ULONG*)((coreGetSP() - 64) & -4L);
+        while (fill < stop)
+        {
+            *fill++ = 0xA5A5A5A5;
+        }
+    }
 
     myConsts->ic_SysBase = __sys;
     myConsts->ic_SegList = seglist;
@@ -1029,7 +1039,16 @@ __entry struct PPCBase *LibInit(__reg("d0") struct PPCBase *ppcbase,
 
     Disable();
 
-    coreStackFreeSwitch = coreGetSP() - (ULONG)SysBase->ThisTask->tc_SPLower;
+    if (coreStackSize == ((ULONG)SysBase->ThisTask->tc_SPUpper - (ULONG)SysBase->ThisTask->tc_SPLower))
+    {
+        ULONG* look = (ULONG*)(((ULONG)SysBase->ThisTask->tc_SPLower + 3) & -4L);
+        ULONG* stop = (ULONG*)coreGetSP();
+        coreStackFreeSwitch = 0;
+        while ((look < stop) && (*look++ == 0xA5A5A5A5))
+        {
+            coreStackFreeSwitch += 4;       //bytes the start never touched
+        }
+    }
 
     if (!(ChangeStackRamLib(0x4000, SysBase)))
     {

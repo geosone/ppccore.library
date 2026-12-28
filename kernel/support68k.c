@@ -1005,6 +1005,18 @@ FUNC68K void MasterControl(void)
 					{
                         struct DosLibrary* DOSBase = PowerPCBase->pp_PowerPCBase.PPC_DosLib;
 						FreeMsgFrame(PowerPCBase, myFrame);
+#ifdef SUP1200
+                        {
+                            //also on the serial port: the window below cannot be seen in a run without a screen
+                            ULONG* crashData = (ULONG*)(PowerPCBase->pp_PPCMemBase + (ULONG)(FIFO_END + 0x100));
+                            ULONG crashArgs[4];
+                            crashArgs[0] = crashData[0] ? crashData[0] : (ULONG)"(no task)";
+                            crashArgs[1] = crashData[2];
+                            crashArgs[2] = crashData[3];
+                            crashArgs[3] = crashData[8];
+                            mySPrintF68K((struct PPCBase*)PowerPCBase, "PowerPC exception: task %s, exception %ld, at %08lx, data address %08lx\n\0", (APTR)crashArgs);
+                        }
+#endif
 						BPTR excWindow;
 						if (!(excWindow = Open("CON:0/20/680/250/PowerPC Exception/AUTO/CLOSE/WAIT/INACTIVE", MODE_NEWFILE)))
 						{
