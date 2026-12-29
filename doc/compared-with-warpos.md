@@ -112,10 +112,18 @@ only:
 ## Open: a variable of the caller changes over the start of the kernel (2026-12-29)
 
 Seen in the emulator while the card ROM's loader module started this library from the ROM (first open of
-`ppc.library`, which opens this one): the loader wrote 1 through a pointer into a variable on its caller's
-stack (card memory, 400FB456) directly after `InitResident()` of this library had come back, read the 1
-back through the pointer, returned, and the caller then read 0 at the same address. Stack pointer and
-return addresses were intact. The loader now hands that value back in registers and is not affected, but
-what changes the memory is not understood. To look at: whether the start (page tables for the 68k side,
-cache handling, the first PowerPC start) leaves a stale copy of that page somewhere, and whether a
-program's own stack can be hit the same way.
+`ppc.library`, which opens this one). Whose fault it is is not known - this kernel's start, the emulator's
+model of the card, or something else; it is written down here because it shows only over this library's
+start.
+
+- The loader's inner function wrote 1 through a pointer into a variable on its caller's stack (card memory,
+  400FB462) after `InitResident()` of this library had come back. Read through the same pointer the value
+  stayed 1 for three million reads in a row. The function returned, and the caller's first instruction
+  after cleaning up the arguments read 0 at that address (traced with reads the compiler cannot leave out).
+- The same with and without address translation (emulated 68060 MMU on or off), every run.
+- Return addresses and the stack pointer were intact; the calls of the other ROM files (five before this
+  one in the same start) keep their value.
+- The loader now hands the value back in registers and is not affected.
+
+Not done yet: a write watch on that long in the emulator (which processor, which program counter); the same
+with the kernel started from a file in LIBS:; whether a program's own variables can be hit the same way.
