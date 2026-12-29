@@ -109,21 +109,27 @@ only:
   (about one call in several seconds; it does not hang). Every foreign signal is passed on as one
   interrupt of its own. Whether this matters outside the emulator is not known. [open]
 
-## Open: a variable of the caller changes over the start of the kernel (2026-12-29)
+## A caller's variable that changed over the start of the kernel: not this kernel (2026-12-29)
 
-Seen in the emulator while the card ROM's loader module started this library from the ROM (first open of
-`ppc.library`, which opens this one). Whose fault it is is not known - this kernel's start, the emulator's
-model of the card, or something else; it is written down here because it shows only over this library's
-start.
+Seen in the emulator while the card ROM's loader module started this library from the ROM, nested inside
+the start of `ppc.library` (which opens this one from its own init code): the loader's inner function
+wrote 1 through a pointer to a variable of its caller, and the caller then read 0.
 
-- The loader's inner function wrote 1 through a pointer into a variable on its caller's stack (card memory,
-  400FB462) after `InitResident()` of this library had come back. Read through the same pointer the value
-  stayed 1 for three million reads in a row. The function returned, and the caller's first instruction
-  after cleaning up the arguments read 0 at that address (traced with reads the compiler cannot leave out).
-- The same with and without address translation (emulated 68060 MMU on or off), every run.
-- Return addresses and the stack pointer were intact; the calls of the other ROM files (five before this
-  one in the same start) keep their value.
-- The loader now hands the value back in registers and is not affected.
+Followed with a log of every 68k write to the two addresses involved (development aid in the emulator,
+`SUP1200_WATCH`):
 
-Not done yet: a write watch on that long in the emulator (which processor, which program counter); the same
-with the kernel started from a file in LIBS:; whether a program's own variables can be hit the same way.
+- Every write came from the 68k; no PowerPC write and no emulator artefact is involved.
+- The inner function was entered with a pointer to its caller's variable on one stack (40129072) and
+  finished with the pointer of the *outer* call (the start of `ppc.library`, variable at 400FB462) in its
+  argument - it wrote its result into the outer call's variable.
+- Between the two, code in the Kickstart ROM (program counter F82DD4 under 3.2) copied stack contents of
+  the outer call over that part of the inner call's stack.
+- The same result under Kickstart 3.1 and 3.2, with and without the MMU.
+
+Reading [derived, not proven]: when a library is opened from inside another library's init code and both
+are started through ROM tags, the system's open path switches stacks and copies part of the caller's stack;
+values kept in the stack frame across `InitResident()` of a module that opens further libraries are then not
+safe. It is not a fault of this kernel. Rule taken for the loader: nothing is handed back through a
+pointer into the caller's frame across such a start (it uses registers). Not examined: whether an
+ordinary program that opens `ppc.library` first is affected - its open comes from outside any init code,
+so there is no reason to expect it, and all test programs run.
