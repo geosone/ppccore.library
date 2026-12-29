@@ -1342,6 +1342,14 @@ ULONG doENV(struct InternalConsts* myConsts, UBYTE* envstring)
     return buffer;
 }
 
+//the name the code taken over uses, or the WarpOS name of the same switch: the larger value counts
+static ULONG doENV2(struct InternalConsts* myConsts, UBYTE* ours, UBYTE* warpos)
+{
+    ULONG one = doENV(myConsts, ours), two = doENV(myConsts, warpos);
+
+    return one > two ? one : two;
+}
+
 void getENVs(struct InternalConsts* myConsts)
 {
     myConsts->ic_env1 = 0;
@@ -1349,8 +1357,8 @@ void getENVs(struct InternalConsts* myConsts)
     myConsts->ic_env3 = 0;
 
     myConsts->ic_env1 |= (doENV(myConsts,"sonnet/EnEDOMem") << 24);
-    myConsts->ic_env1 |= (doENV(myConsts,"sonnet/Debug") << 16);
-    myConsts->ic_env1 |= (doENV(myConsts,"sonnet/EnAlignExc") << 8);
+    myConsts->ic_env1 |= (doENV2(myConsts,"sonnet/Debug","powerpc/debug") << 16);
+    myConsts->ic_env1 |= (doENV2(myConsts,"sonnet/EnAlignExc","powerpc/EnAlignExc") << 8);
     myConsts->ic_env1 |= doENV(myConsts,"sonnet/DisL2Cache");
 
     myConsts->ic_env2 |= (doENV(myConsts,"sonnet/DisL2Flush") <<24);

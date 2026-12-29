@@ -57,3 +57,24 @@ anything that was not an AmigaOS load file, so patches installed before it never
 ELF program then started only until the first WarpOS program had run. It now looks at the first long word
 and passes everything but a load file (0x000003F3) on. [tested: emulator]
 
+
+## The WarpOS environment variables (2026-12-29)
+
+The WarpOS guide lists the variables under `ENV:powerpc/` that the WarpUP installer sets. What this
+kernel does with each:
+
+| Variable | Here |
+|---|---|
+| `crashfile` | read at the time of a crash: the report goes to the named file (usually a console window); a leading semicolon means no report; without the variable a built-in console window is used. The file is closed after writing (the code taken over left it open). |
+| `alertfile` | system messages that come with a crash packet (semaphore in illegal state, out of memory, memory corruption and the like) go to the named file instead of a requester; leading semicolon: nowhere; without the variable the requester stays. |
+| `debug` | read beside `sonnet/Debug`, the larger value counts. |
+| `EnAlignExc` | read beside `sonnet/EnAlignExc`, the larger value counts. |
+| `Terminator`, `nopatch`, `HideWarning`, `noPPC` | not read [decided]: they deal with a foreign ppc.library or a missing PowerPC; here both front ends sit on one kernel. |
+| `memprot`, `earlyterm`, `seginfo`, `gfxaddr`, `force` | not read [open]. |
+
+[tested: emulator, installed AmigaOS 3.9] With `alertfile` and `crashfile` set to plain files the
+`semcorrupt` demo leaves the line "PPC Semaphore in illegal state" in the first and the register report in
+the second; a crashing PowerUP object (`sim/fsuae/pup/t7_crash.c`) leaves its report in the crash file;
+with a semicolon in front of both names a crash writes nothing, and programs start afterwards.
+Difference to the original that stays: on `semcorrupt` the original writes only a message ("Alert at
+'ReleaseSemaphore' ...") and no register report; here both are written, with our own wording.

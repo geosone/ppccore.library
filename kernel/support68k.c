@@ -870,6 +870,66 @@ FUNC68K void MirrorTask(void)
 
 /********************************************************************************************/
 
+/********************************************************************************************
+*
+*	Where crash reports and system messages go: the WarpOS variables ENV:powerpc/crashfile and
+*	ENV:powerpc/alertfile name a file (usually a console window). A leading semicolon means no
+*	output. Without the variable the built-in default is used.
+*
+*********************************************************************************************/
+
+static ULONG outputName(struct DosLibrary* DOSBase, UBYTE* variable, UBYTE* standard, UBYTE* name, ULONG size)
+{
+    LONG length = GetVar((CONST_STRPTR)variable, (STRPTR)name, size, GVF_GLOBAL_ONLY);
+    ULONG i;
+
+    if (length <= 0)
+    {
+        if (!standard)
+        {
+            return 0;
+        }
+        for (i = 0; i < size - 1 && standard[i]; i++)
+        {
+            name[i] = standard[i];
+        }
+        name[i] = 0;
+        return 1;
+    }
+    while (length > 0 && (name[length - 1] == '\n' || name[length - 1] == ' '))
+    {
+        name[--length] = 0;
+    }
+    return (ULONG)(length > 0 && name[0] != ';');
+}
+
+//a system message: into the alert file when the variable is there, otherwise a requester as before
+static void systemMessage(struct ExecBase* SysBase, struct DosLibrary* DOSBase, UBYTE* text)
+{
+    UBYTE name[128];
+    BPTR file;
+
+    if (GetVar((CONST_STRPTR)"powerpc/alertfile", (STRPTR)name, sizeof(name), GVF_GLOBAL_ONLY) <= 0)
+    {
+        PrintError(SysBase, text);
+        return;
+    }
+    if (!outputName(DOSBase, "powerpc/alertfile", NULL, name, sizeof(name)))
+    {
+        return;
+    }
+    if ((file = Open(name, MODE_NEWFILE)))
+    {
+        FPuts(file, (STRPTR)text);
+        FPuts(file, (STRPTR)"\n");
+        Close(file);
+    }
+    else
+    {
+        PrintError(SysBase, text);
+    }
+}
+
 FUNC68K void MasterControl(void)
 {
 	struct PrivatePPCBase* PowerPCBase = (struct PrivatePPCBase*)myPPCBase;
@@ -1056,7 +1116,13 @@ FUNC68K void MasterControl(void)
                         }
 #endif
 						BPTR excWindow;
-						if (!(excWindow = Open("CON:0/20/680/250/PowerPC Exception/AUTO/CLOSE/WAIT/INACTIVE", MODE_NEWFILE)))
+						UBYTE excName[128];
+						//where the report goes: ENV:powerpc/crashfile as WarpOS has it; a leading semicolon: nowhere
+						if (!outputName(DOSBase, "powerpc/crashfile", "CON:0/20/680/250/PowerPC Exception/AUTO/CLOSE/WAIT/INACTIVE", excName, sizeof(excName)))
+						{
+							excWindow = 0;
+						}
+						else if (!(excWindow = Open(excName, MODE_NEWFILE)))
 						{
 							PrintError(SysBase, "PPC crashed but could not output crash window");
 							break;
@@ -1068,42 +1134,46 @@ FUNC68K void MasterControl(void)
                         ULONG* errorData = (ULONG*)(PowerPCBase->pp_PPCMemBase + (ULONG)(FIFO_END + 0x100));
                         errorData[2] = ExcStrings[(errorData[2])];
 
-						VFPrintf(excWindow, (STRPTR)&CrashMessage, (LONG*)(PowerPCBase->pp_PPCMemBase + (ULONG)(FIFO_END + 0x100)));
+						if (excWindow)
+						{
+							VFPrintf(excWindow, (STRPTR)&CrashMessage, (LONG*)(PowerPCBase->pp_PPCMemBase + (ULONG)(FIFO_END + 0x100)));
+							Close(excWindow);       //a console window with WAIT stays until the user closes it
+						}
 						switch (*((ULONG*)(PowerPCBase->pp_PPCMemBase + (ULONG)(FIFO_END + 0x14c))))
 						{
 							case ERR_ESEM:
 							{
-								PrintError(SysBase, "PPC Semaphore in illegal state");
+								systemMessage(SysBase, DOSBase, "PPC Semaphore in illegal state");
 								break;
 							}
 							case ERR_EFIF:
 							{
-								PrintError(SysBase, "PPC received an illegal command packet");
+								systemMessage(SysBase, DOSBase, "PPC received an illegal command packet");
 								break;
 							}
 							case ERR_ESNC:
 							{
-								PrintError(SysBase, "Async Run68K function not supported");
+								systemMessage(SysBase, DOSBase, "Async Run68K function not supported");
 								break;
 							}
 							case ERR_EMEM:
 							{
-								PrintError(SysBase, "PPC CPU ran out of memory");
+								systemMessage(SysBase, DOSBase, "PPC CPU ran out of memory");
 								break;
 							}
 							case ERR_ECOR:
 							{
-								PrintError(SysBase, "PPC Memory corruption detected during freeing");
+								systemMessage(SysBase, DOSBase, "PPC Memory corruption detected during freeing");
 								break;
 							}
 							case ERR_ETIM:
 							{
-								PrintError(SysBase, "PPC timed out while waiting on 68K");
+								systemMessage(SysBase, DOSBase, "PPC timed out while waiting on 68K");
 								break;
 							}
 							case ERR_R68K:
 							{
-								PrintError(SysBase, "Illegal Run68K function execution detected");
+								systemMessage(SysBase, DOSBase, "Illegal Run68K function execution detected");
 								break;
 							}
 						}
