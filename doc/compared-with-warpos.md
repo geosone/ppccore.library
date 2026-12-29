@@ -32,7 +32,7 @@ All were in the code taken over from PowerPCAmiga.
 | AllocXMsgPPC | mn_Length rounded up to 32 (64 for a body of 16) | header + body (36) |
 | FindSemaphorePPC | searched the semaphore that guards the list instead of the list: never found one | finds a semaphore added by name |
 | ReplyMsgPPC | a message replied to a PowerPC port kept node type NT_MESSAGE | NT_REPLYMSG |
-| GetPPCState | read "active" always: it counted the kernel's own task, the asking task and a task `ramlib_PPC` left over from the kernel's start | counts application tasks only, as published: none = power save, waiting ones = active, ready ones = active and running. Original WarpOS keeps a task `ProcessManagerPPC` once a PowerPC program ran and reads "active" from then on; here the answer goes back to "power save" when the last program has ended |
+| GetPPCState | read "active" always: it counted the kernel's own task, the asking task and a task `ramlib_PPC` left over from the kernel's start | counts application tasks only: none = power save (1); some, all waiting = power save and active (3); one ready = active and running (6). The asking task counts once the program it runs called RunPPC itself; a shell's PowerPC side left by an earlier command does not. Measured on the original: 1 in a fresh process also when asked twice, 3 or 6 after its own RunPPC, 1 in the next command of the same shell, 6 beside the multitasking demo; the tool `ppcstate` once showed 2 after other tools, which is not reproduced here |
 | library start | starting the kernel's clean-up task left a PowerPC mirror task of the loading process (ramlib) waiting for ever, with its stack | that task is ended right after the start |
 | AllocXMsg (68k) | no room counted for the message header; mn_Length = rounded body | header + body, room for both |
 
@@ -49,3 +49,11 @@ message node types, CmpTimePPC's sign, AddTimePPC/SubTimePPC carry.
 
 The first runs asked FindNamePPC and FindSemaphorePPC with a node in the wrong layout (name at offset
 12 instead of 10); with the right one FindNamePPC answers the same on both.
+
+## Loader: files that are no AmigaOS load files (2026-12-29)
+
+The LoadSeg patch taken over with the kernel tried every file itself and answered "cannot be loaded" for
+anything that was not an AmigaOS load file, so patches installed before it never saw the file. A PowerUP
+ELF program then started only until the first WarpOS program had run. It now looks at the first long word
+and passes everything but a load file (0x000003F3) on. [tested: emulator]
+

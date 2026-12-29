@@ -1971,6 +1971,8 @@ PPCFUNCTION VOID myUser(__reg("r3") struct PrivatePPCBase* PowerPCBase, __reg("r
 *
 *********************************************************************************************/
 
+PPCFUNCTION ULONG myWaitTime(__reg("r3") struct PrivatePPCBase* PowerPCBase, __reg("r4") ULONG signals, __reg("r5") ULONG time);
+
 PPCFUNCTION ULONG mySetHardware(__reg("r3") struct PrivatePPCBase* PowerPCBase, __reg("r4") ULONG flags, __reg("r5") APTR param)
 {
     struct DebugArgs args;
@@ -2053,31 +2055,46 @@ PPCFUNCTION ULONG mySetHardware(__reg("r3") struct PrivatePPCBase* PowerPCBase, 
     }
     else if (flags == HW_PPCSTATE) //private
     {
-        /* SUP1200: application tasks only. The kernel's own task (Kryten, always waiting) and a task made
-         * only to carry this very question (param 0) made the answer "active" always; original WarpOS
-         * answers "power save" with nothing else there (measured). */
+        /* SUP1200: application tasks only, as original WarpOS answers (measured in the emulator): none =
+         * power save; some, all waiting = power save and active; one ready = active and running. Not
+         * counted: the kernel's own tasks, and the asking task's PowerPC side unless it ran PowerPC code of
+         * its own before (param). A ready task is looked at twice with a short wait between, so that one
+         * which is only on its way out (a mirror task being ended) is not taken for a computing one. */
         struct TaskPPC* stTask;
-        status = PPCSTATEF_POWERSAVE;
-        for (stTask = (struct TaskPPC*)PowerPCBase->pp_WaitingTasks.mlh_Head; stTask->tp_Task.tc_Node.ln_Succ;
-             stTask = (struct TaskPPC*)stTask->tp_Task.tc_Node.ln_Succ)
+        ULONG active, running, pass;
+        for (pass = 0; pass < 2; pass++)
         {
-            if (((stTask != PowerPCBase->pp_ThisPPCProc) || param) && !(stTask->tp_Flags & TASKPPCF_SYSTEM))
+            active  = (ULONG)param;
+            running = 0;
+            while (!(LockMutexPPC((volatile ULONG)&PowerPCBase->pp_Mutex)));
+            for (stTask = (struct TaskPPC*)PowerPCBase->pp_WaitingTasks.mlh_Head; stTask->tp_Task.tc_Node.ln_Succ;
+                 stTask = (struct TaskPPC*)stTask->tp_Task.tc_Node.ln_Succ)
             {
-                status = PPCSTATEF_APPACTIVE;
+                if ((stTask != PowerPCBase->pp_ThisPPCProc) && !(stTask->tp_Flags & TASKPPCF_SYSTEM))
+                {
+                    active = 1;
+                }
+            }
+            for (stTask = (struct TaskPPC*)PowerPCBase->pp_ReadyTasks.mlh_Head; stTask->tp_Task.tc_Node.ln_Succ;
+                 stTask = (struct TaskPPC*)stTask->tp_Task.tc_Node.ln_Succ)
+            {
+                if ((stTask != PowerPCBase->pp_ThisPPCProc) && !(stTask->tp_Flags & TASKPPCF_SYSTEM))
+                {
+                    active = running = 1;
+                }
+            }
+            FreeMutexPPC((ULONG)&PowerPCBase->pp_Mutex);
+            if (!running)
+            {
+                break;
+            }
+            if (!pass)
+            {
+                myWaitTime(PowerPCBase, 0, 20000);
             }
         }
-        for (stTask = (struct TaskPPC*)PowerPCBase->pp_ReadyTasks.mlh_Head; stTask->tp_Task.tc_Node.ln_Succ;
-             stTask = (struct TaskPPC*)stTask->tp_Task.tc_Node.ln_Succ)
-        {
-            if (((stTask != PowerPCBase->pp_ThisPPCProc) || param) && !(stTask->tp_Flags & TASKPPCF_SYSTEM))
-            {
-                status = PPCSTATEF_APPACTIVE | PPCSTATEF_APPRUNNING;   /* ready: the published meaning of the bit */
-            }
-        }
-        if (param && (status == PPCSTATEF_POWERSAVE))
-        {
-            status = PPCSTATEF_APPACTIVE;       /* the asking task was there before the question */
-        }
+        status = running ? (PPCSTATEF_APPACTIVE | PPCSTATEF_APPRUNNING)
+               : active  ? (PPCSTATEF_POWERSAVE | PPCSTATEF_APPACTIVE) : PPCSTATEF_POWERSAVE;
     }
     else
     {

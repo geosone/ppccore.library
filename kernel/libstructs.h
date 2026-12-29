@@ -55,6 +55,8 @@ ULONG               sc_Function;
 ULONG               sc_Arg[4];
 };
 
+#define MTF_QUESTIONONLY 0x80000000UL    /* mt_Flags: no RunPPC by the program the task runs now, see GetPPCState */
+
 struct MirrorTask {
 struct MinNode      mt_Node;
 struct TaskPPC*     mt_PPCTask;

@@ -606,7 +606,16 @@ BPTR myLoader(STRPTR name) // -1 = try normal 0 = fail
 
     if (myLock = Open(name, MODE_OLDFILE))
     {
-        
+        /* SUP1200: only AmigaOS load files are ours to try. Anything else (a PowerUP ELF program, for
+         * which ppc.library patches LoadSeg below us) goes on down the chain instead of failing here. */
+        ULONG first = 0;
+        if ((Read(myLock, &first, 4) != 4) || (first != 0x000003F3))
+        {
+            Close(myLock);
+            return -1;
+        }
+        Seek(myLock, 0, OFFSET_BEGINNING);
+
         if (myFIB = (struct FileInfoBlock*)AllocDosObject(DOS_FIB, NULL))
         {
             if (ExamineFH(myLock, myFIB))
@@ -706,12 +715,39 @@ BPTR myLoader(STRPTR name) // -1 = try normal 0 = fail
 
 /********************************************************************************************/
 
+/* SUP1200: the calling task loads a program (a shell its next command). Its PowerPC side, if it has one
+ * from an earlier command, is no application task for GetPPCState until RunPPC is called again. */
+static void noteProgramLoad(void)
+{
+    struct ExecBase* SysBase = mySysBase;
+    struct PrivatePPCBase* PowerPCBase = (struct PrivatePPCBase*)myPPCBase;
+    struct MirrorTask* mir;
+
+    if (!PowerPCBase)
+    {
+        return;
+    }
+    Forbid();
+    for (mir = (struct MirrorTask*)PowerPCBase->pp_MirrorList.mlh_Head; mir->mt_Node.mln_Succ;
+         mir = (struct MirrorTask*)mir->mt_Node.mln_Succ)
+    {
+        if (mir->mt_Task == SysBase->ThisTask)
+        {
+            mir->mt_Flags |= MTF_QUESTIONONLY;
+        }
+    }
+    Permit();
+}
+
+/********************************************************************************************/
+
 PATCH68K BPTR patchLoadSeg(__reg("d1") STRPTR name, __reg("a6") struct DosLibrary* DOSBase)
 {
     BPTR (*LoadSeg_ptr)(__reg("d1") STRPTR, __reg("a6") struct DosLibrary*) = OldLoadSeg;
 
     BPTR mySegList;
 
+    noteProgramLoad();
     mySegList = myLoader(name);
 
     if (mySegList == -1)
@@ -729,6 +765,8 @@ PATCH68K BPTR patchNewLoadSeg(__reg("d1") STRPTR file, __reg("d2") struct TagIte
     BPTR (*NewLoadSeg_ptr)(__reg("d1") STRPTR, __reg("d2") struct TagItem*, __reg("a6") struct DosLibrary*) = OldNewLoadSeg;
 
     BPTR mySegList;
+
+    noteProgramLoad();
     if (tags)
     {
         return ((*NewLoadSeg_ptr)(file, tags, DOSBase));

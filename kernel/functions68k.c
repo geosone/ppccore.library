@@ -289,6 +289,7 @@ LIBFUNC68K ULONG myReserved(void)
     return 0;
 }
 
+
 /********************************************************************************************
 *
 *	LONG RunPPC(struct PowerPC* message)
@@ -649,7 +650,9 @@ LIBFUNC68K ULONG myGetPPCState(__reg("a6") struct PrivatePPCBase* PowerPCBase)
 	pa.PP_Regs[0]   = (ULONG) PowerPCBase;
     pa.PP_Regs[1]   = HW_PPCSTATE;
     {   /* SUP1200: did the asking task have its PowerPC side before this question? Then that one counts
-         * as an application task, as on original WarpOS (measured); the one made just for the question not. */
+         * as an application task, as on original WarpOS (measured); one made just for such questions not, and
+         * neither one left by an earlier command of the same shell (measured: the original answers
+         * "power save" there; the LoadSeg patches mark it when the shell loads the next command). */
         struct ExecBase* SysBase = PowerPCBase->pp_PowerPCBase.PPC_SysLib;
         struct Task* thisTask = SysBase->ThisTask;
         struct MirrorTask* stMirror;
@@ -658,18 +661,31 @@ LIBFUNC68K ULONG myGetPPCState(__reg("a6") struct PrivatePPCBase* PowerPCBase)
         for (stMirror = (struct MirrorTask*)PowerPCBase->pp_MirrorList.mlh_Head; stMirror->mt_Node.mln_Succ;
              stMirror = (struct MirrorTask*)stMirror->mt_Node.mln_Succ)
         {
-            if (stMirror->mt_Task == thisTask)
+            if ((stMirror->mt_Task == thisTask) && !(stMirror->mt_Flags & MTF_QUESTIONONLY))
             {
                 had = 1;
             }
         }
         Permit();
         pa.PP_Regs[8] = had;
-    }
 
-	if (!(status = myRunPPC(PowerPCBase, (APTR)&pa)))
-    {
-        result = pa.PP_Regs[0];
+        if (!(status = myRunPPC(PowerPCBase, (APTR)&pa)))
+        {
+            result = pa.PP_Regs[0];
+        }
+        if (!had)
+        {   /* the PowerPC side exists now, but only for questions; RunPPC writes mt_Flags anew */
+            Forbid();
+            for (stMirror = (struct MirrorTask*)PowerPCBase->pp_MirrorList.mlh_Head; stMirror->mt_Node.mln_Succ;
+                 stMirror = (struct MirrorTask*)stMirror->mt_Node.mln_Succ)
+            {
+                if (stMirror->mt_Task == thisTask)
+                {
+                    stMirror->mt_Flags |= MTF_QUESTIONONLY;
+                }
+            }
+            Permit();
+        }
     }
 
     return result;
