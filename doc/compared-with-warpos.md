@@ -68,7 +68,7 @@ kernel does with each:
 | `crashfile` | read at the time of a crash: the report goes to the named file (usually a console window); a leading semicolon means no report; without the variable a built-in console window is used. The file is closed after writing (the code taken over left it open). |
 | `alertfile` | system messages that come with a crash packet (semaphore in illegal state, out of memory, memory corruption and the like) go to the named file instead of a requester; leading semicolon: nowhere; without the variable the requester stays. |
 | `debug` | read beside `sonnet/Debug`, the larger value counts [derived, untested: that the levels mean the same as on WarpOS is not checked]. |
-| `EnAlignExc` | not read [open]. It is not in the guide's list; the WarpUP history file says it *disables* the handler for odd floating-point accesses, while the switch of the same name in the code taken over is read under `sonnet/` and its sense is not compared yet. |
+| `EnAlignExc` | read beside `sonnet/EnAlignExc`, the larger value counts. Not in the guide's list; the WarpUP history file says it disables the handler for odd floating-point accesses. The switch of the code taken over does the same: when set, an alignment exception goes to the exception handlers instead of being carried out by the kernel [derived from the code and that sentence; untested]. |
 | `Terminator`, `nopatch`, `HideWarning`, `noPPC` | not read [decided]: they deal with a foreign ppc.library or a missing PowerPC; here both front ends sit on one kernel. |
 | `memprot`, `earlyterm`, `seginfo`, `gfxaddr`, `force` | not read [open]. |
 
@@ -81,3 +81,12 @@ Difference to the original that stays: on `semcorrupt` the original writes only 
 With the values the WarpUP installer writes (two console windows) `semcorrupt` opens a window "WarpOS -
 System Message" with the message and a window "WarpOS - PowerPC Exception" with the report [seen on a
 screenshot].
+
+## Stack of a task (2026-12-29)
+
+The kernel sizes a task's PowerPC stack by the 68k stack of the process that calls RunPPC: that size
+with 512 KiB added in as a bit (so 512 KiB at least), plus a reserve. `showtasks` shows 540672 for a
+16 KiB 68k stack and 924288 for a 400000 byte one [measured]. There is no guard below the stack: a test
+program that used more than its stack came back without a crash [measured], so an overflow goes into
+whatever lies below. `ChangeStackPPC` enlarges the stack of the running task; ppc.library uses it for
+`PPCTASKTAG_STACKSIZE` and a task asked for with 3000000 bytes shows 3000064 [measured].
