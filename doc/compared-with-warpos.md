@@ -108,3 +108,14 @@ only:
 - **Observed besides:** when the 68k process signals without any pause, the PowerPC side nearly stops
   (about one call in several seconds; it does not hang). Every foreign signal is passed on as one
   interrupt of its own. Whether this matters outside the emulator is not known. [open]
+
+## Open: a variable of the caller changes over the start of the kernel (2026-12-29)
+
+Seen in the emulator while the card ROM's loader module started this library from the ROM (first open of
+`ppc.library`, which opens this one): the loader wrote 1 through a pointer into a variable on its caller's
+stack (card memory, 400FB456) directly after `InitResident()` of this library had come back, read the 1
+back through the pointer, returned, and the caller then read 0 at the same address. Stack pointer and
+return addresses were intact. The loader now hands that value back in registers and is not affected, but
+what changes the memory is not understood. To look at: whether the start (page tables for the 68k side,
+cache handling, the first PowerPC start) leaves a stale copy of that page somewhere, and whether a
+program's own stack can be hit the same way.
