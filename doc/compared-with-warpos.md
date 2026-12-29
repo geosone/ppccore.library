@@ -90,3 +90,21 @@ with 512 KiB added in as a bit (so 512 KiB at least), plus a reserve. `showtasks
 program that used more than its stack came back without a crash [measured], so an overflow goes into
 whatever lies below. `ChangeStackPPC` enlarges the stack of the running task; ppc.library uses it for
 `PPCTASKTAG_STACKSIZE` and a task asked for with 3000000 bytes shows 3000064 [measured].
+
+## Two hangs known of the original 16.1, asked of this kernel (2026-12-29)
+
+The Aminet readme of a patch for the original powerpc.library 16.1 describes two hangs: a signal that
+arrives while other 68k signals for a PowerPC task are queued can be lost (a lost answer to Run68K makes
+the task wait for ever), and the first RunPPC after a boot can stay without answer. Tests of our own
+(`sim/fsuae/wos/w5_signal.c` and the "storm" mode of `sim/fsuae/wosprobe.c` in the main project), emulator
+only:
+
+- **Signals during Run68K:** 20000 Run68K calls while a second 68k process signals the caller 50 times a
+  second. This kernel: all 20000 calls answered correctly, the signals arrive on the PowerPC side. The
+  original 16.1 on the emulated Blizzard PPC: stops after 2411 calls. So the test meets the described
+  error, and this kernel does not have it (its signal paths add to the pending signals).
+- **First RunPPC after a boot:** 10 cold boots with a PowerPC call as the first command: 10 of 10 through.
+  Ten boots do not exclude a rare race.
+- **Observed besides:** when the 68k process signals without any pause, the PowerPC side nearly stops
+  (about one call in several seconds; it does not hang). Every foreign signal is passed on as one
+  interrupt of its own. Whether this matters outside the emulator is not known. [open]
