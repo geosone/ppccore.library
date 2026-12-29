@@ -84,8 +84,8 @@ DoStackMagic
             add.l d6,d0
             move.l d0,-(a7)
             move.l TC_SPUPPER(a3),d1
-            move.l TC_SPREG(a3),d2
-            move.l d2,a0
+            move.l a7,d2                 ;from the stack pointer of now: TC_SPREG is what it was when the
+            move.l d2,a0                 ;task last lost the processor, and may lie above it
             sub.l d2,d1
             sub.l d1,d0
             move.l d0,a1

@@ -109,27 +109,35 @@ only:
   (about one call in several seconds; it does not hang). Every foreign signal is passed on as one
   interrupt of its own. Whether this matters outside the emulator is not known. [open]
 
-## A caller's variable that changed over the start of the kernel: not this kernel (2026-12-29)
+## The kernel's start moves the stack of the task that loads libraries (2026-12-29)
 
-Seen in the emulator while the card ROM's loader module started this library from the ROM, nested inside
-the start of `ppc.library` (which opens this one from its own init code): the loader's inner function
-wrote 1 through a pointer to a variable of its caller, and the caller then read 0.
+Found in the emulator while the card ROM's loader module started this library from the ROM, nested inside
+the start of `ppc.library`: the loader's inner function wrote 1 through a pointer to a variable of its
+caller, and the caller then read 0.
 
-Followed with a log of every 68k write to the two addresses involved (development aid in the emulator,
-`SUP1200_WATCH`):
+Cause: this kernel, by design taken over from PowerPCAmiga. Near the end of its start `ChangeStackRamLib`
+(`kernel/functions68k.s`) gives the running task a stack of 16 KiB when it has less: it allocates the
+new one, copies the used part of the old one and sets the stack pointer and the task's limits. The task
+is the system's library loader (ramlib; 2 KiB of stack under Kickstart 3.1, 4 KiB under 3.2), also when
+the library comes from the card ROM: measured, the start ran on a 4096-byte stack while the program that
+opened the library had 30000. A program that opens the library is therefore not touched.
 
-- Every write came from the 68k; no PowerPC write and no emulator artefact is involved.
-- The inner function was entered with a pointer to its caller's variable on one stack (40129072) and
-  finished with the pointer of the *outer* call (the start of `ppc.library`, variable at 400FB462) in its
-  argument - it wrote its result into the outer call's variable.
-- Between the two, code in the Kickstart ROM (program counter F82DD4 under 3.2) copied stack contents of
-  the outer call over that part of the inner call's stack.
-- The same result under Kickstart 3.1 and 3.2, with and without the MMU.
+What follows for everything that is on that stack above the kernel's start (the code that called
+`OpenLibrary()` or `InitResident()` for it from inside the loader task - the card ROM's loader module,
+`ppc.library`'s start):
 
-Reading [derived, not proven]: when a library is opened from inside another library's init code and both
-are started through ROM tags, the system's open path switches stacks and copies part of the caller's stack;
-values kept in the stack frame across `InitResident()` of a module that opens further libraries are then not
-safe. It is not a fault of this kernel. Rule taken for the loader: nothing is handed back through a
-pointer into the caller's frame across such a start (it uses registers). Not examined: whether an
-ordinary program that opens `ppc.library` first is affected - its open comes from outside any init code,
-so there is no reason to expect it, and all test programs run.
+- values in its stack frames are copied and stay right;
+- pointers into the old stack that it made before go stale: reads through them still see the old
+  contents (the old stack is not freed), writes through them are lost. That was the case found: the
+  inner function held a pointer to its caller's variable on the old stack (400FB462) and the caller
+  read its copy on the new one (40129072). Followed with a log of every 68k write to both addresses
+  (development aid in the emulator, `SUP1200_WATCH`); the same under Kickstart 3.1 and 3.2, with and
+  without the MMU.
+
+Rule: code that can run in the loader task around the start of this library hands nothing back through
+a pointer into a caller's frame (the card ROM's loader uses registers).
+
+Corrected on the way: the routine copied from the task's saved stack pointer (`TC_SPREG`), which is the
+value from when the task last lost the processor, not the current one. Had that been above the current
+stack pointer, the newest part of the stack would not have been copied. It copies from the current stack
+pointer now. [No failure from this was seen.]
