@@ -67,8 +67,8 @@ kernel does with each:
 |---|---|
 | `crashfile` | read at the time of a crash: the report goes to the named file (usually a console window); a leading semicolon means no report; without the variable a built-in console window is used. The file is closed after writing (the code taken over left it open). |
 | `alertfile` | system messages that come with a crash packet (semaphore in illegal state, out of memory, memory corruption and the like) go to the named file instead of a requester; leading semicolon: nowhere; without the variable the requester stays. |
-| `debug` | read beside `sonnet/Debug`, the larger value counts. |
-| `EnAlignExc` | read beside `sonnet/EnAlignExc`, the larger value counts. |
+| `debug` | read beside `sonnet/Debug`, the larger value counts [derived, untested: that the levels mean the same as on WarpOS is not checked]. |
+| `EnAlignExc` | not read [open]. It is not in the guide's list; the WarpUP history file says it *disables* the handler for odd floating-point accesses, while the switch of the same name in the code taken over is read under `sonnet/` and its sense is not compared yet. |
 | `Terminator`, `nopatch`, `HideWarning`, `noPPC` | not read [decided]: they deal with a foreign ppc.library or a missing PowerPC; here both front ends sit on one kernel. |
 | `memprot`, `earlyterm`, `seginfo`, `gfxaddr`, `force` | not read [open]. |
 
@@ -78,3 +78,6 @@ the second; a crashing PowerUP object (`sim/fsuae/pup/t7_crash.c`) leaves its re
 with a semicolon in front of both names a crash writes nothing, and programs start afterwards.
 Difference to the original that stays: on `semcorrupt` the original writes only a message ("Alert at
 'ReleaseSemaphore' ...") and no register report; here both are written, with our own wording.
+With the values the WarpUP installer writes (two console windows) `semcorrupt` opens a window "WarpOS -
+System Message" with the message and a window "WarpOS - PowerPC Exception" with the report [seen on a
+screenshot].

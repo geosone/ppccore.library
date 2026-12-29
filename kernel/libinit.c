@@ -1358,7 +1358,7 @@ void getENVs(struct InternalConsts* myConsts)
 
     myConsts->ic_env1 |= (doENV(myConsts,"sonnet/EnEDOMem") << 24);
     myConsts->ic_env1 |= (doENV2(myConsts,"sonnet/Debug","powerpc/debug") << 16);
-    myConsts->ic_env1 |= (doENV2(myConsts,"sonnet/EnAlignExc","powerpc/EnAlignExc") << 8);
+    myConsts->ic_env1 |= (doENV(myConsts,"sonnet/EnAlignExc") << 8);
     myConsts->ic_env1 |= doENV(myConsts,"sonnet/DisL2Cache");
 
     myConsts->ic_env2 |= (doENV(myConsts,"sonnet/DisL2Flush") <<24);
